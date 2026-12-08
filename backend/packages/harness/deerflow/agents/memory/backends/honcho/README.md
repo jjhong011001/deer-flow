@@ -137,3 +137,7 @@ never blocks ASGI handlers or SSE heartbeats.
 `failure_policy.read: fail_open` (default) logs a recall failure and continues
 without new memory context. `fail_closed` propagates the backend error through
 prompt construction and aborts the run instead of silently degrading.
+Representation responses must be objects containing a string `representation`;
+an empty string remains valid. Missing, null or non-string values and non-object
+envelopes follow the same read policy instead of becoming injected text or a
+silent successful empty read. Diagnostics do not include the rejected value.

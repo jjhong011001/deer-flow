@@ -310,7 +310,10 @@ class TestHonchoClient:
     @pytest.mark.asyncio
     @pytest.mark.parametrize("operation", ["get_context", "aget_context", "get_memory"])
     @pytest.mark.parametrize("policy", ["fail_open", "fail_closed"])
-    @pytest.mark.parametrize("payload", [{}, [], "private-invalid-value", {"representation": None}, {"representation": 0}, {"representation": False}, {"representation": ["private-invalid-value"]}, {"representation": {"detail": "private-invalid-value"}}])
+    @pytest.mark.parametrize(
+        "payload",
+        [{}, [], "private-invalid-value", {"representation": None}, {"representation": 0}, {"representation": False}, {"representation": ["private-invalid-value"]}, {"representation": {"detail": "private-invalid-value"}}],
+    )
     async def test_invalid_representation_honors_read_policy(self, operation, policy, payload, caplog):
         manager = HonchoMemoryManager.from_config({"base_url": "http://honcho.test", "failure_policy": {"read": policy}})
         manager._client.close()

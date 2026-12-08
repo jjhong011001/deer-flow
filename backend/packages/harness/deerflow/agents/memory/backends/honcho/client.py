@@ -97,9 +97,11 @@ class HonchoClient:
 
     def working_representation(self, workspace: str, peer_id: str, *, max_conclusions: int = 25) -> str:
         data = self._post(f"/v3/workspaces/{workspace}/peers/{peer_id}/representation", {"max_conclusions": max_conclusions})
-        if isinstance(data, dict):
-            return str(data.get("representation") or "")
-        return ""
+        if not isinstance(data, dict) or not isinstance(data.get("representation"), str):
+            # Reject malformed recall before it can bypass the manager's
+            # read policy or stringify provider data into injected memory.
+            raise HonchoRequestError("Honcho representation response must contain a string representation")
+        return data["representation"]
 
     def search(self, workspace: str, query: str, *, limit: int = 5, filters: dict[str, Any] | None = None) -> list[dict[str, Any]]:
         payload: dict[str, Any] = {"query": query, "limit": limit}
