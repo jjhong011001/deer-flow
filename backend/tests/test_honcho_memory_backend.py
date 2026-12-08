@@ -307,6 +307,52 @@ def _client_with_handler(handler, **cfg_over):
 
 
 class TestHonchoClient:
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("operation", ["get_context", "aget_context", "get_memory"])
+    @pytest.mark.parametrize("policy", ["fail_open", "fail_closed"])
+    @pytest.mark.parametrize("payload", [{}, [], "private-invalid-value", {"representation": None}, {"representation": 0}, {"representation": False}, {"representation": ["private-invalid-value"]}, {"representation": {"detail": "private-invalid-value"}}])
+    async def test_invalid_representation_honors_read_policy(self, operation, policy, payload, caplog):
+        manager = HonchoMemoryManager.from_config({"base_url": "http://honcho.test", "failure_policy": {"read": policy}})
+        manager._client.close()
+        requests = []
+
+        def respond(request):
+            requests.append(request)
+            assert request.url.path.endswith("/representation")
+            assert json.loads(request.content) == {"max_conclusions": 25}
+            return httpx.Response(200, json=payload)
+
+        manager._client = HonchoClient(manager._config, transport=httpx.MockTransport(respond))
+
+        async def read():
+            if operation == "aget_context":
+                return await manager.aget_context("synthetic-user")
+            return getattr(manager, operation)(user_id="synthetic-user")
+
+        try:
+            if policy == "fail_closed":
+                with pytest.raises(MemoryReadError) as error:
+                    await read()
+                assert isinstance(error.value.__cause__, HonchoRequestError)
+                diagnostics = str(error.value)
+            else:
+                result = await read()
+                assert result["user"] == {} if operation == "get_memory" else result == ""
+                diagnostics = caplog.text
+            assert "representation" in diagnostics
+            assert "private-invalid-value" not in diagnostics
+            assert len(requests) == 1
+        finally:
+            manager.close()
+
+    @pytest.mark.parametrize("text", ["", "User prefers Python. 中文记忆"])
+    def test_valid_representation_remains_text(self, text):
+        client = _client_with_handler(lambda _: httpx.Response(200, json={"representation": text}))
+        try:
+            assert client.working_representation("ws1", "alice") == text
+        finally:
+            client.close()
+
     def test_paths_and_payloads(self):
         seen: list[tuple[str, str, bytes]] = []
 
